@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Speaking Buddy Registration Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', -apple-system, sans-serif; background: #f0f2f5; color: #1a1a2e; padding: 24px; }
+.dashboard { max-width: 1400px; margin: 0 auto; }
+.header { margin-bottom: 28px; }
+.header h1 { font-size: 28px; font-weight: 800; color: #1a1a2e; letter-spacing: -0.5px; }
+.header p { color: #6b7280; font-size: 14px; margin-top: 4px; }
+.header span { background: linear-gradient(135deg, #667eea, #764ba2); padding: 2px 10px; border-radius: 20px; color: #fff; font-size: 12px; font-weight: 600; margin-left: 8px; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: #fff; border-radius: 16px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.04); }
+.stat-card .label { font-size: 13px; color: #6b7280; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-card .value { font-size: 32px; font-weight: 800; color: #1a1a2e; margin-top: 6px; letter-spacing: -1px; }
+.stat-card .sub { font-size: 13px; color: #9ca3af; margin-top: 2px; }
+
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-bottom: 24px; }
+.chart-card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.04); }
+.chart-card h3 { font-size: 15px; font-weight: 600; color: #374151; margin-bottom: 16px; }
+.chart-card .chart-container { position: relative; height: 280px; }
+.chart-card .chart-container.pie { height: 300px; }
+.chart-card.full-width { grid-column: 1 / -1; }
+.chart-card.full-width .chart-container { height: 260px; }
+
+.table-card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.04); margin-bottom: 24px; }
+.table-card h3 { font-size: 15px; font-weight: 600; color: #374151; margin-bottom: 12px; }
+.table-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-card th { text-align: left; padding: 10px 12px; border-bottom: 2px solid #e5e7eb; color: #6b7280; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.table-card td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; }
+.table-card tr:hover td { background: #f9fafb; }
+.table-card .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+.badge-new { background: #dbeafe; color: #1d4ed8; }
+.badge-ret { background: #fef3c7; color: #92400e; }
+.badge-yes { background: #d1fae5; color: #065f46; }
+.badge-no { background: #f3f4f6; color: #6b7280; }
+.filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.filter-bar input { padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 13px; flex: 1; min-width: 200px; outline: none; }
+.filter-bar input:focus { border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
+.filter-bar select { padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 13px; background: #fff; outline: none; }
+@media (max-width: 640px) {
+  .charts-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="dashboard" id="app">
+  <div class="header">
+    <h1>Speaking Buddy Registration Dashboard <span id="totalDisplay">0</span></h1>
+    <p id="lastUpdated">Data from Hysan Speaking Buddy Registration Form</p>
+  </div>
+
+  <div class="stats-grid" id="statsGrid"></div>
+
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="Search by name, email, or phone..." oninput="filterTable()">
+    <select id="genderFilter" onchange="filterTable()">
+      <option value="">All Genders</option>
+      <option value="Female">Female</option>
+      <option value="Male">Male</option>
+      <option value="Better not to say">Better not to say</option>
+    </select>
+    <select id="newBuddyFilter" onchange="filterTable()">
+      <option value="">All (New/Returning)</option>
+      <option value="Yes">New Buddy</option>
+      <option value="No">Returning</option>
+    </select>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card"><h3>Gender Distribution</h3><div class="chart-container pie"><canvas id="genderChart"></canvas></div></div>
+    <div class="chart-card"><h3>Age Distribution</h3><div class="chart-container"><canvas id="ageChart"></canvas></div></div>
+    <div class="chart-card"><h3>How They Found The Program</h3><div class="chart-container"><canvas id="sourceChart"></canvas></div></div>
+    <div class="chart-card"><h3>New vs Returning Buddies</h3><div class="chart-container pie"><canvas id="newBuddyChart"></canvas></div></div>
+    <div class="chart-card"><h3>Hysan Student Status</h3><div class="chart-container pie"><canvas id="hysanChart"></canvas></div></div>
+    <div class="chart-card"><h3>Speaking Buddy Volunteer</h3><div class="chart-container pie"><canvas id="volunteerChart"></canvas></div></div>
+  </div>
+
+  <div class="chart-card full-width">
+    <h3>Registrations Over Time</h3>
+    <div class="chart-container"><canvas id="timelineChart"></canvas></div>
+  </div>
+
+  <div class="chart-card full-width">
+    <h3>Age Distribution by Gender</h3>
+    <div class="chart-container"><canvas id="ageGenderChart"></canvas></div>
+  </div>
+
+  <div class="table-card" id="tableCard">
+    <h3>Registration Details</h3>
+    <div style="overflow-x:auto">
+      <table><thead><tr>
+        <th>#</th><th>Timestamp</th><th>Name</th><th>Gender</th><th>Age</th><th>Phone</th><th>Email</th><th>New Buddy</th><th>Source</th><th>Hysan Student</th><th>Volunteer</th>
+      </tr></thead><tbody id="tableBody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<script>
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1Fv1ycFuYgRPQRsVZm09SnpAwS_AcHz0U1LCTpZpPKCA/export?format=csv&gid=275087';
+
+const FALLBACK_DATA = `Timestamp,Name,Gender,Phone Number,Email,Age,Are you a new buddy?,Where did you know this program?,Are you a volunteer at speaking buddy?,Are you a Hysan student?
+5/10/2026 14:58:48,Hnin Thet,Female,09976560600,hninthet151005@gmail.com,20,Yes,TikTok,No,Yes
+5/10/2026 15:11:36,Corn,Female,09400570079,skyler400570079@gmail.com,16,No,Friends,No,Yes
+5/10/2026 15:11:42,Kanny,Female,09954984200,phuukyaukthwel@gmail.com,15,No,Friends,No,Yes
+5/10/2026 15:12:06,Soe Moe Aye,Female,09-444 846 106,soemoeaye026@gmail.com,21,No,Hysan,No,Yes
+5/10/2026 15:12:08,Chaw Yadanar Hlaing,Female,09751973353,chaw180202@gmail.com,24,No,Friends,No,Yes
+5/10/2026 15:12:14,Tharaphu Kyaw,Female,09449540386,phoo90577@gmail.com,23,No,Hysan ,No,Yes
+5/10/2026 15:12:52,Saung Saung ,Female,09975887276,songmarn77@gmail.com,21,No,TikTok,No,Yes
+5/10/2026 15:12:58,Khoon Cho Ko Ko,Female,09962024899,khoonchokoko2020@gmail.com,20,No,sibling,No,Yes
+5/10/2026 15:14:19,Eamon,Male,09447888298,Mgl320419@gmail.com,17,No,TikTok,No,Yes
+5/10/2026 15:14:21,Liam,Male,09 422287725,hmyo52999@gmail.com,15,No,Friends,No,Yes
+5/10/2026 15:14:34,Leon,Male,09-753833135,mgmaxx703@gmail.com,14,No,TikTok,No,Yes
+5/10/2026 15:15:13,Liam,Male,09 422287725,hmyo52999@gmail.com,15,No,Friends,No,Yes
+5/10/2026 15:16:04,Kyaw Win Thant,Male,09787694071,kyawwinthant2007@gmail.com,18,Yes,TikTok,No,No
+5/10/2026 15:16:10,Leon,Male,09-753833135,mgmaxx703@gmail.com,14,No,TikTok,No,Yes
+5/10/2026 15:21:43,Charity,Female,09952672625,eaintmyathmue4@gmail.com,15,No,Friends,No,Yes
+5/10/2026 15:24:25,Hana,Female,09427357006,hmuyatikyaw1119@gmail.com,17,Yes,Friends,No,Yes
+5/10/2026 15:24:49,Ko Aung Ko Chin,Male,09784079895,thomaswayne121985@gmail.com,37,No,From my Hysan Class,No,Yes
+5/10/2026 15:30:10,William ,Male,09-750786697,waiyanrain456@gmail.com,15,No,Friends,No,Yes
+5/10/2026 15:39:27,Peti,Female,09780222998,htwehtwe64745@gmail.com,15,No,Friends,No,No
+5/10/2026 15:43:49,Thantzinaung,Male,09255652641,thantsina512@gmail.com,15,Yes,Friends,No,No
+5/10/2026 15:45:36,Chan Myae Aung,Male,09651634959,chanmyaeaungmdy79@gmail.com,21,Yes,Friends,Yes,Yes
+5/10/2026 15:49:45,Anna,Female,09254370329,annajeon220@gmail.com,17,No,Old volunteer ,No,No
+5/10/2026 15:59:16,Nabi ,Female,90890203002,pyaenyein574@gmail.com,21,No,Facebook,No,No
+5/10/2026 16:15:39,Ma Hsu Pyae Aung,Female,09968060278,@hsupyaeaung372007@gmail.com,19,Yes,Friends,No,Yes
+5/10/2026 16:16:59,Hana,Female,09427357006,hmuyatikyaw1119@gmail.com,17,Yes,Friends,No,Yes
+5/17/2026 15:06:39,Yoon Chel Sint,Female,09 783670727,yukiahe1134@gmail.com,25,Yes,Friends,No,No
+5/17/2026 15:09:52,Thaw Htet Naing,Male,+95 9269989041,Lawrencethn1@gmail.com,14,Yes,Hysan,No,Yes
+5/17/2026 15:12:21,Corn,Female,09400570079,skyler400570079@gmail.com,16,No,Friends,No,Yes
+5/17/2026 15:12:40,Steven,Male,092062068,Saikhantminhan001@gmail.com,16,No,TikTok,No,Yes
+5/17/2026 15:13:06,Evelyn ,Female,09799409490,wkaythi21@gmail.com,20,No,Hysan ,No,Yes
+5/17/2026 15:15:02,Kris,Male,09790420006,blueflash260@gmail.com,15,No,Hysan,No,Yes
+5/17/2026 15:15:19,Violet ,Female,09 950585344,taetae76896@gmail.com,16,No,Friends,No,No
+5/17/2026 15:16:06,Ackles,Female,09699533475,ra3890367@gmail.com,15,No,TikTok,No,Yes
+5/17/2026 15:16:52,Saung Saung,Female,09975887276,songmarn77@gmail.com,21,No,Friends,No,Yes
+5/17/2026 15:16:52,Khoon Cho Koko,Female,09962024899,khoonchokoko2020@gmail.com,20,No,Sibling,No,Yes
+5/17/2026 15:17:06,Khin Swe Lin ,Female,09251747609,rupingw661@gmail.com,15,No,teacher ,No,Yes
+5/17/2026 15:17:06,Amelia,Female,09-758295698,suyatioo23mdy@gmail.com,13,No,Teacher,No,Yes
+5/17/2026 15:17:13,Phoo Pwint Phyu,Female,09688889809,phoopwintp81@gmail.com,12,No,老師,No,Yes
+5/17/2026 15:17:23,Chaw Yadanar Hlaing,Female,09751973353,chaw180202@gmail.com,24,No,Friends,No,Yes
+5/17/2026 15:17:45,Soe Moe Aye,Female,09-444846106,soemoeaye026@gmail.com,21,No,Friends,No,Yes
+5/17/2026 15:20:23,Kevin,Transformer,09-662562673,11kyawkhaung11@gmail.com,15,No,I live in hyasan ,No,Yes
+5/17/2026 15:22:12,Yuzana,Female,09679724557,yuzana6781@gmail.com,19,Yes,Friends,No,Yes
+5/17/2026 15:23:01,Kyaw Win Thant,Male,09787684071,kyawwinthant2007@gmail.com,18,No,TikTok,No,No
+5/17/2026 15:30:14,Lwin Min Khant,Male,09429509751,mdymdy950@gmail.com,19,No,TikTok,Yes,No
+5/17/2026 15:30:35,Wiya Min Khant,Male,09,No,13,No,Friends,No,Yes
+5/17/2026 15:30:46,Liam,Male,09 422287725,hmyo52999@gmail.com,15,Yes,Friends,No,Yes
+5/17/2026 15:33:18,𝐓𝐡𝐞𝐢𝐧𝐭 𝐌𝐚 𝐌𝐚 𝐒𝐨𝐞,Female,09772017216,tmms122007@gmail.com,18,Yes,Facebook,No,Yes
+5/17/2026 15:34:04,Poe Han Htet,Female,09677111248,poehanhtet20069@icloud.com,20,Yes,Friends,No,Yes
+5/17/2026 15:34:40,Hnin Thiri Phyu,Female,09774438140,thirihnin390@gmail.com,15,Yes,TikTok,No,Yes
+5/17/2026 15:35:04,Tharaphu Kyaw,Female,09449540386,phoo90577@gmail.com,24,No,TikTok,No,Yes
+5/17/2026 15:35:29,Nay Thu Zaw ,Male,09963062199,tnay90160@gmail.com,26,Yes,Friends,Yes,No
+5/17/2026 15:35:42,Ya Min Htwe,Female,09897316124,pdlkalpana65@gamil.com,17,No,From school,No,Yes
+5/17/2026 15:35:52,Paing Min Khant ,Male,09958707589,luciaris9899@gmail.com,19,Yes,Friends,No,Yes
+5/17/2026 15:35:56,Type,Female,09763465113,waddy1452005@gmail.com,21,No,Friends,No,Yes
+5/17/2026 15:36:11,Thuta,Male,09256279107,mgthuta001122@gmail.com,20,Yes,Friends,No,Yes
+5/17/2026 15:36:16,Eamon,Male,09447888298,Mgl320419@gmail.com,17,No,TikTok,No,Yes
+5/17/2026 15:36:17,Trevor,Male,09690362666,waitanhlamin.882007@gmail.com,18,Yes,Just for fun,No,Yes
+5/17/2026 15:36:22,Otto,Male,09760550626,mthu38906@gmail.com,16,Yes,Friends,No,Yes
+5/17/2026 15:36:25,Auren Zenith ,Male,09669229510,chanzawhtet3@gmail.com,21,No,Friends,No,Yes
+5/17/2026 15:36:58,hailey,Female,09777499933,-,23,No,Friends,No,Yes
+5/17/2026 15:37:34,MYO ,Female,09944966636,myothirilwin13@gmail.com,20,No,hysan,No,Yes
+5/17/2026 15:38:06,Phyu Sin Thant@Pinky,Female,09688555199,pinkieming26@gmail.com,14,Yes,Friends,No,Yes
+5/17/2026 15:38:29,Aleo,Better not to say,09982266608,sharhtetthway2324@gmail.com,19,No,Friends,No,Yes
+5/17/2026 15:38:43,Moe,Female,09970042880,moepyaethazin35@gmail.com,16,No,Facebook,No,Yes
+5/17/2026 15:38:59,Shelly,Female,9883399558,shellywin77@gmail.com,15,Yes,TikTok,No,Yes
+5/17/2026 15:39:01,Zwel Wathan Oo,Male,09751953467,zwewathanoo902@gmail.com,16,No,Friends,No,Yes
+5/17/2026 15:39:10,Max,Male,09440303030,nyanlintun.mdy207@gmail.com,18,Yes,No really ,No,Yes
+5/17/2026 15:39:19,Tweltar,Female,09974756981,anna17869010@gmail.com,14,Yes,Friends,No,No
+5/17/2026 15:39:47,Alice,Female,09687043850,poemyatmyatzaw@gmail.com,15,Yes,Friends,No,Yes
+5/17/2026 15:39:48,Htoo htoo,Female,09440606060,pinkypst2012@gmail.com,14,Yes,Friends,No,Yes
+5/17/2026 15:40:10,Mira,Female,09764185847,miiraa1485@gmail.com,18,No,Friends,No,Yes
+5/17/2026 15:40:26,Ti Ti,Female,09262144141,tishinthant105@gmail.com,21,No,TikTok,No,Yes
+5/17/2026 15:40:46,Luna,Female,09756779047,luna.laminlwim@gmail.com,15,No,Friends,No,Yes
+5/17/2026 15:41:29,Ma Hsu Pyae Aung,Female,09968060278,hsupyaeaung372007@gmail.com,19,Yes,Hysan,No,Yes
+5/17/2026 15:42:14,Aung Phone Naing ,Male,09782537177,aungphonenaing756@gmail.com,23,No,Friends,No,No
+5/17/2026 15:44:16,Tina,Female,09762038751,charlotteray3377@gmail.com,20,No,Friends,No,Yes
+5/17/2026 15:44:18,Wyine phoo phoo khin,Female,+959976624246,Winephoophookhinrebecca4552@gmail.com,18,Yes,Facebook,No,Yes
+5/17/2026 15:44:34,Marc,Male,09429935552,nyikhanthtal544@gmail.com,16,No,Friends,No,Yes
+5/17/2026 15:45:00,Saw Lin Phyo Oo ,Male,09791111349,kaitoyume46@gmail.com,20,No,From Nyi Khant Htae,No,No
+5/17/2026 15:49:17,Yin Muyar Ohn ,Female,09969148380,yinmuyarohn@gmail.com,20,Yes,Friends,No,No
+5/17/2026 15:52:56,San lin Htwe,Male,09965152655,phonetwo22344@gmail.com,16,Yes,TikTok,No,Yes
+5/17/2026 15:59:30,Charity,Female,09952672625,eaintmyathmue4@gmail.com,15,No,Friends,No,Yes
+5/17/2026 16:00:18,Theo,Male,09777664122,luasdam6766@gmail.com,18,Yes,Friends,No,Prefer not say
+5/24/2026 15:05:16,Myat Moh Moh Naing,Female,09785534061,myatmohmohnaing2341@gmail.com,26,No,Facebook,No,No
+5/24/2026 15:10:12,Theint Su Wai ,Female,09758559328,waitheintsu3@gmail.com,20,Yes,Friends,No,No
+5/24/2026 15:18:38,Kris,Male,09790420006,blueflash260@gmail.com,15,No,TikTok,No,Yes
+5/24/2026 15:18:44,Yu Zana,Female,09679724557,yuzana6781@gmail.com,19,No,Friends,No,Yes
+5/24/2026 15:18:45,Evelyn ,Female,09799409490,khaythewin@gmail.com,20,No,Friends,No,Yes
+5/24/2026 15:18:45,Kris,Female,09962024899,khoonchokoko2020@gmail.com,20,No,Sister ,No,Yes
+5/24/2026 15:18:47,Kanny,Female,09954984200,phuukyaukthwel@gmail.com,15,No,Friends,No,Yes
+5/24/2026 15:19:02,Phoo Phoo Naing ,Female,09789690340,phoophoonaing75@gmail.com,19,Yes,Friends,No,No
+5/24/2026 15:19:17,Phyo Thet Htar,Female,09-788479154,phyothethtar125@gmail.com,21,Yes,Friends,No,No
+5/24/2026 15:21:01,Chaw Yadanar Hlaing,Female,09751973353,chaw180202@gmail.com,24,No,Friends,No,Yes
+5/24/2026 15:21:05,Soe Moe Aye,Female,09-444 846 106,soemoeaye026@gmail.com,21,No,I,No,Yes
+5/24/2026 15:22:35,Kaung Myat San,Male,09789735092,janjan198100@gmail.com,20,Yes,Telegram group,No,No
+5/24/2026 15:22:43,Apollo,Male,09782537177,aungphonenaing756@gmail.com,23,No,Friends,No,No
+5/24/2026 15:25:04,Autumn ,Better not to say,09776012286,thotiana45744@gmail.com,15,No,Cousins,No,No
+5/24/2026 15:25:18,Min Bhone Htut,Male,09778632356,minhtut332723@gmail.com,21,Yes,TikTok,No,No
+5/24/2026 15:25:38,Lin Thant Kyaw,Male,09762462646,linthantkyaw007@gmail.com,22,Yes,TikTok,No,No
+5/24/2026 15:25:53,Eamon,Male,09447888298,Mgl320419@gmail.com,17,No,TikTok,No,Yes
+5/24/2026 15:25:53,Violet ,Female,09950585344,taetae76896@gmail.com,16,No,Friends,No,No
+5/24/2026 15:26:30,Thiha Soe ,Male,09972486635,languagejournal243@gmail.com,20,No,Friends,No,used to be an old student
+5/24/2026 15:27:46,Liam,Male,09 422287725,hmyo52999@gmail.com,15,Yes,Friends,No,Yes
+5/24/2026 15:27:47,Tweltar,Female,09974756981,anna17869010@gmail.com,14,No,Friends,No,No
+5/24/2026 15:27:48,Saung Saung,Female,09975887276,songmarn77@gmail.com,21,No,Friends,No,Yes
+5/24/2026 15:28:06,Nicholas ,Male,09755609072,n19374273@gmail.com,14,Yes,Friends,No,Yes
+5/24/2026 15:29:53,Khin Swe Lin ,Female,09251747609,rupingw661@gmail.com,15,No,Friends,No,Yes
+5/24/2026 15:30:25,Chan Su Wei Lwin,Female,09783313282,csuwailwin@gmail.com,18,No,Friends,No,Yes
+5/24/2026 15:31:15,Phoo Pwint Phyu,Female,09688889809,phoopwintp81@gmail.com,12,No,Friends,No,Yes
+5/24/2026 15:31:44,Yumi Han,Female,09-942614040,yumihansu03@gmail.com,15,Yes,Friends,No,No
+5/24/2026 15:32:29,Yumi Hnin,Female,09442652638,Hninthidar.nyein@gmail.com,18,Yes,Friends,No,No
+5/24/2026 15:36:49,Ye htet kyaw,Male,402028675,Don't remember ,20,Yes,...,No,Yes
+5/24/2026 15:37:09,William ,Male,09-750786697,waiyanrain456@gmail.com,15,No,Friends,No,Yes
+5/24/2026 15:39:15,Thet PYAING PHYO,Male,09697694785,yatisothae@gmailcom,20,Yes,.....,No,Yes
+5/24/2026 15:40:16,Shin,Female,09986003219,Shin2182005@gmail.com,15,Yes,TikTok,No,Yes
+5/24/2026 15:40:29,Eaindary ShinnThant,Female,09451566451,haytharaung20050818@gmail.com,14,Yes,TikTok,No,Yes
+5/24/2026 15:41:24,San Lin Htwe,Male,09965152655,phonetwo22344@gmail.com,16,Yes,Facebook,No,Yes
+5/24/2026 15:41:32,May,Female,09775790829,kyawmaythazin644@gmail.com,20,Yes,TikTok,No,Yes
+5/24/2026 15:46:17,Dahlia,Female,09256327002,dahliaa1661@gmail.com,21,No,Friends,No,No
+5/24/2026 15:46:25,Caroline ,Female,09941788996,khoonsintthanthar1@gmail.com,19,No,Friends,No,No
+5/24/2026 15:49:58,Ko Aung Ko Chin,Male,09784079895,thomaswayne121985@gmail.com,37,No,In my English campus ,No,Yes
+5/31/2026 15:20:32,Ko Aung Ko Chin,Male,09784079895,Thomaswayne121985@gmail.com,37,No,Hysan English Class,No,Yes
+5/31/2026 15:24:06,Moe,Female,09970042880,moepyaethazin35@gmail.com,16,No,TikTok,No,Yes
+5/31/2026 15:24:08,Yuna,Female,09679724557,yuzana6781@gmail.com,19,No,Friends,No,Yes
+5/31/2026 15:24:50,Violet ,Female,09 950585344,taetae76896@gmail.com,16,No,Friends,No,No
+5/31/2026 15:25:56,Autumn ,Better not to say,09776012286,thotiana45744@gmail.com,15,No,Cousins ,No,No
+5/31/2026 15:26:11,Phoo Phoo ,Female,09789690340,pyonekhaing75@gmail.com,19,No,Friends,No,No
+5/31/2026 15:34:19,Anna,Female,09974756981,anna17869010@gmail.com,14,No,Friends,No,No
+5/31/2026 15:36:12,Mei mei,Female,09259809699,urssar71@gmail.com,17,Yes,TikTok,No,Yes
+5/31/2026 15:40:46,Yoon Tharaphi,Male,0912345678,yoontharaphiknow@gmail.com,10,No,TikTok,No,Yes
+5/31/2026 15:41:10,hailey ,Male,09123456789,shibal@gmail.com,26,No,Friends,No,Yes
+5/31/2026 15:45:52,Kevin,Male,-------,------,15,No,I have a third eye ,No,Yes
+5/31/2026 15:46:01,Henryy,Male,09959888879,pyaephyoaungpk39@gmail.com,24,No,Friends,No,Yes
+5/31/2026 15:46:06,Aung Phone Naing,Male,09782537177,aungphonenaing756@gmail.com,23,No,Friends,No,No
+5/31/2026 15:46:38,Yamin,Female,09966560815,yaminhtun2009@gmail.com,29,Yes,Friends,No,No
+5/31/2026 15:49:05,Tiffany,Female,09787722630,nanthithi2013@gmail.com,23,No,TikTok,No,No
+5/31/2026 15:49:20,waiyanrain456@gmail.com,Male,09 750786697,waiyanrain,15,No,Friends,No,Yes
+5/31/2026 15:50:27,Ye Htet Aung,Male,09762803681,yaung3541@gmail.com,23,No,Friends,No,No
+5/31/2026 15:52:04,Vaile,Male,09972201615,V,17,No,TikTok,No,No
+5/31/2026 16:07:34,sky,Female,9797872587,aaryoneoo2000&gmail.com,25,No,Friends,No,No
+5/31/2026 16:19:15,Nelson,Male,09942718748,htethlain13@gmail.com,25,Yes,Friends,No,No
+5/31/2026 16:31:08,Natasha ,Female,09890203002,pyaenyein574@gmail.com,21,No,Friends,No,No
+5/31/2026 16:52:33,Shoon Myat Thwe,Female,09982434805,shoonmyatt@gmail.com,21,Yes,TikTok,No,No
+6/7/2026 15:09:41,Luca,Male,09965281561,heinwannaaung631@gmail.com,18,Yes,TikTok,No,Yes
+6/7/2026 15:10:05,Violet ,Female,09950585344,taetae76896@gmail.com,16,No,Friends,No,No
+6/7/2026 15:12:39,Autumn ,Better not to say,09776012286,thotiana45744@gmail.com,15,No,Cousins ,No,No
+6/7/2026 15:26:25,Saung Hnin Wai,Female,09981576214,dongguacha88@gmail.com,22,Yes,TikTok,Yes,Yes
+6/7/2026 15:26:51,Aung Phone Naing,Male,09782537177,aungphonenaing756@gmail.com,23,No,Friends,No,No
+6/7/2026 15:27:38,Shun Yati Lynn ,Female,09798678690,shunyatilynn124@gmail.com,26,Yes,TikTok,No,No
+6/7/2026 15:29:03,Saung Saung,Female,09975887276,songmarn77@gmail.com,21,No,Facebook,No,Yes
+6/7/2026 15:29:12,Kris,Female,09962024899,khoonchokoko2020@gmail.com,20,No,sibling,No,Yes
+6/7/2026 15:29:33,Chaw Yadanar Hlaing,Female,09751973353,chaw180202@gmail.com,24,Yes,Friends,No,Yes
+6/7/2026 15:30:15,Evelyn ,Female,09799409490,khaythewin@gmail.com,20,No,Friends,No,Yes
+6/7/2026 15:31:45,Tharaphu Kyaw,Female,09449540386,phoo90577@gmail.com,24,No,TikTok,No,Yes
+6/7/2026 15:36:22,Kyaw Bhone Khant ,Female,09754577733,ukyawbhonekhant12345.akm22@gmail.com,19,Yes,Facebook,Yes,Yes
+6/7/2026 15:37:40,Henry,Male,09963062199,tnay90160@gmail.com,26,No,Friends,Yes,No
+6/7/2026 15:39:31,Mg Sixx Sixx,Male,911,sitthmue295@gmail.com,16,No,ရွာကအမျိုးပြောပြ,No,ဘုန်းကြီးကျောင်းသား
+6/7/2026 16:06:40,Aye Chan Aung,Male,09954394385,ayechanaunguch@gmail.com,29,Yes,TikTok,No,No`;
+
+function parseCSV(csv) {
+  const lines = csv.trim().split('\n');
+  const headers = lines[0].split(',').map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = line.split(',');
+    const row = {};
+    headers.forEach((h, i) => { row[h] = (vals[i] || '').trim(); });
+    return row;
+  });
+}
+
+function countBy(arr, key, normalize) {
+  const map = {};
+  arr.forEach(item => {
+    let val = item[key] || 'Unknown';
+    if (normalize) val = normalize(val);
+    map[val] = (map[val] || 0) + 1;
+  });
+  return map;
+}
+
+function sortByValue(entries) { return entries.sort((a, b) => b[1] - a[1]); }
+
+let data, cleanData;
+
+async function loadData() {
+  document.getElementById('lastUpdated').textContent = 'Loading latest data from Google Sheets...';
+  try {
+    const res = await fetch(SHEET_URL);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const csv = await res.text();
+    data = parseCSV(csv);
+  } catch (e) {
+    console.warn('Could not fetch live data, using fallback:', e);
+    data = parseCSV(FALLBACK_DATA);
+    document.getElementById('lastUpdated').textContent = 'Using cached data (could not reach Google Sheets)';
+  }
+  cleanData = data.filter(d => d.Name && d.Age && !isNaN(parseInt(d.Age)));
+  document.getElementById('totalDisplay').textContent = `(${cleanData.length} entries)`;
+  const lastEntry = data[data.length - 1];
+  document.getElementById('lastUpdated').textContent = `Live from Google Sheets | Last entry: ${lastEntry.Timestamp} | ${cleanData.length} total registrations`;
+  renderDashboard();
+  filterTable();
+}
+
+function renderDashboard() {
+
+// Stats
+const ages = cleanData.map(d => parseInt(d.Age));
+const avgAge = (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1);
+const uniqueNames = new Set(cleanData.map(d => d.Name.toLowerCase().trim())).size;
+const genderCount = countBy(cleanData, 'Gender', g => g.charAt(0).toUpperCase() + g.slice(1).toLowerCase());
+const newBuddyCount = countBy(cleanData, 'Are you a new buddy?');
+const hysanCount = countBy(cleanData, 'Are you a Hysan student?');
+const sourceCount = countBy(cleanData, 'Where did you know this program?', s => s.trim());
+const volunteerCount = countBy(cleanData, 'Are you a volunteer at speaking buddy?');
+
+document.getElementById('statsGrid').innerHTML = `
+  <div class="stat-card"><div class="label">Total Registrations</div><div class="value">${cleanData.length}</div><div class="sub">${data.length - cleanData.length} skipped (invalid)</div></div>
+  <div class="stat-card"><div class="label">Unique Names</div><div class="value">${uniqueNames}</div><div class="sub">out of ${cleanData.length} entries</div></div>
+  <div class="stat-card"><div class="label">Average Age</div><div class="value">${avgAge}</div><div class="sub">range: ${Math.min(...ages)} - ${Math.max(...ages)}</div></div>
+  <div class="stat-card"><div class="label">Female / Male</div><div class="value">${genderCount['Female']||0} / ${genderCount['Male']||0}</div><div class="sub">${((genderCount['Female']||0)/cleanData.length*100).toFixed(0)}% female</div></div>
+  <div class="stat-card"><div class="label">New Buddies</div><div class="value">${newBuddyCount['Yes']||0}</div><div class="sub">${((newBuddyCount['Yes']||0)/cleanData.length*100).toFixed(0)}% of total</div></div>
+  <div class="stat-card"><div class="label">Hysan Students</div><div class="value">${hysanCount['Yes']||0}</div><div class="sub">${((hysanCount['Yes']||0)/cleanData.length*100).toFixed(0)}% of total</div></div>
+`;
+
+// Timeline
+const dateCounts = {};
+cleanData.forEach(d => {
+  const date = d.Timestamp.split(' ')[0];
+  dateCounts[date] = (dateCounts[date] || 0) + 1;
+});
+const sortedDates = Object.keys(dateCounts).sort();
+const cumCounts = [];
+let cum = 0;
+sortedDates.forEach(d => { cum += dateCounts[d]; cumCounts.push(cum); });
+
+new Chart(document.getElementById('timelineChart'), {
+  type: 'line',
+  data: {
+    labels: sortedDates,
+    datasets: [
+      { label: 'New Registrations', data: sortedDates.map(d => dateCounts[d]), borderColor: '#667eea', backgroundColor: 'rgba(102,126,234,0.1)', fill: true, tension: 0.3, pointRadius: 3 },
+      { label: 'Cumulative', data: cumCounts, borderColor: '#764ba2', backgroundColor: 'transparent', borderDash: [5,5], tension: 0.3, pointRadius: 2, yAxisID: 'y1' }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' },
+    scales: { y: { beginAtZero: true, title: { display: true, text: 'New Registrations' } }, y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'Cumulative' }, grid: { drawOnChartArea: false } } }
+  }
+});
+
+// Gender
+const genderLabels = Object.keys(genderCount);
+const genderVals = Object.values(genderCount);
+const genderColors = { Female: '#f472b6', Male: '#60a5fa', 'Better not to say': '#a78bfa', Transformer: '#34d399' };
+new Chart(document.getElementById('genderChart'), {
+  type: 'doughnut',
+  data: { labels: genderLabels, datasets: [{ data: genderVals, backgroundColor: genderLabels.map(l => genderColors[l] || '#9ca3af'), borderWidth: 0 }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+// Age distribution
+const ageBuckets = {};
+cleanData.forEach(d => {
+  const a = parseInt(d.Age);
+  const bucket = a <= 12 ? '<=12' : a <= 15 ? '13-15' : a <= 18 ? '16-18' : a <= 22 ? '19-22' : a <= 30 ? '23-30' : '31+';
+  ageBuckets[bucket] = (ageBuckets[bucket] || 0) + 1;
+});
+const ageOrder = ['<=12', '13-15', '16-18', '19-22', '23-30', '31+'];
+new Chart(document.getElementById('ageChart'), {
+  type: 'bar',
+  data: { labels: ageOrder, datasets: [{ label: 'Count', data: ageOrder.map(b => ageBuckets[b] || 0), backgroundColor: '#667eea', borderRadius: 6 }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+// Source
+const sourceSorted = sortByValue(Object.entries(countBy(cleanData, 'Where did you know this program?', s => s.trim())));
+const sourceTop = sourceSorted.slice(0, 10);
+new Chart(document.getElementById('sourceChart'), {
+  type: 'bar',
+  data: { labels: sourceTop.map(e => e[0]), datasets: [{ label: 'Count', data: sourceTop.map(e => e[1]), backgroundColor: ['#667eea','#764ba2','#f472b6','#60a5fa','#34d399','#f59e0b','#ef4444','#8b5cf6','#14b8a6','#f97316'], borderRadius: 6 }] },
+  options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }
+});
+
+// New vs Returning
+const newBuddyLabels = Object.keys(newBuddyCount);
+const newBuddyVals = Object.values(newBuddyCount);
+new Chart(document.getElementById('newBuddyChart'), {
+  type: 'doughnut',
+  data: { labels: newBuddyLabels.map(l => l === 'Yes' ? 'New Buddy' : 'Returning'), datasets: [{ data: newBuddyVals, backgroundColor: ['#34d399', '#f59e0b'], borderWidth: 0 }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+// Hysan student
+const hysanLabels = Object.keys(hysanCount);
+const hysanVals = Object.values(hysanCount);
+new Chart(document.getElementById('hysanChart'), {
+  type: 'doughnut',
+  data: { labels: hysanLabels, datasets: [{ data: hysanVals, backgroundColor: ['#60a5fa', '#f472b6', '#9ca3af'], borderWidth: 0 }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+// Volunteer
+const volunteerLabels = Object.keys(volunteerCount);
+const volunteerVals = Object.values(volunteerCount);
+new Chart(document.getElementById('volunteerChart'), {
+  type: 'doughnut',
+  data: { labels: volunteerLabels.map(l => l === 'Yes' ? 'Volunteer' : l === 'No' ? 'Not Volunteer' : l), datasets: [{ data: volunteerVals, backgroundColor: ['#8b5cf6', '#d1d5db', '#f59e0b'], borderWidth: 0 }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+// Age by Gender
+const genderAges = {};
+cleanData.forEach(d => {
+  const g = d.Gender;
+  if (g !== 'Female' && g !== 'Male') return;
+  if (!genderAges[g]) genderAges[g] = {};
+  const a = parseInt(d.Age);
+  const bucket = a <= 12 ? '<=12' : a <= 15 ? '13-15' : a <= 18 ? '16-18' : a <= 22 ? '19-22' : a <= 30 ? '23-30' : '31+';
+  genderAges[g][bucket] = (genderAges[g][bucket] || 0) + 1;
+});
+new Chart(document.getElementById('ageGenderChart'), {
+  type: 'bar',
+  data: {
+    labels: ageOrder,
+    datasets: [
+      { label: 'Female', data: ageOrder.map(b => (genderAges['Female']||{})[b] || 0), backgroundColor: '#f472b6', borderRadius: 6 },
+      { label: 'Male', data: ageOrder.map(b => (genderAges['Male']||{})[b] || 0), backgroundColor: '#60a5fa', borderRadius: 6 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true, stacked: false } } }
+});
+}
+
+function filterTable() {
+  if (!cleanData) return;
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const genderFilter = document.getElementById('genderFilter').value;
+  const newBuddyFilter = document.getElementById('newBuddyFilter').value;
+  let filtered = cleanData.filter(d => {
+    if (genderFilter && d.Gender !== genderFilter) return false;
+    if (newBuddyFilter && d['Are you a new buddy?'] !== newBuddyFilter) return false;
+    if (search) {
+      const haystack = `${d.Name} ${d.Email} ${d['Phone Number']}`.toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
+  document.getElementById('tableBody').innerHTML = filtered.map((d, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${d.Timestamp}</td>
+      <td><strong>${d.Name}</strong></td>
+      <td>${d.Gender}</td>
+      <td>${d.Age}</td>
+      <td style="font-size:12px;color:#6b7280">${d['Phone Number']}</td>
+      <td style="font-size:12px;color:#6b7280">${d.Email}</td>
+      <td><span class="badge ${d['Are you a new buddy?'] === 'Yes' ? 'badge-new' : 'badge-ret'}">${d['Are you a new buddy?'] === 'Yes' ? 'New' : 'Returning'}</span></td>
+      <td>${d['Where did you know this program?']}</td>
+      <td><span class="badge ${d['Are you a Hysan student?'] === 'Yes' ? 'badge-yes' : 'badge-no'}">${d['Are you a Hysan student?']}</span></td>
+      <td>${d['Are you a volunteer at speaking buddy?'] || '-'}</td>
+    </tr>
+  `).join('');
+}
+
+loadData();
+</script>
+</body>
+</html>
